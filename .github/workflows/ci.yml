@@ -1,0 +1,25 @@
+name: ci
+on:
+  push: {branches: [master], tags: ['v*']}
+  pull_request: {branches: [master]}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {build: '${{ steps.p.outputs.build }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          BUILD=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch --quiet --no-tags --depth=2 origin "$GITHUB_SHA"
+            if [ "$(git diff --name-only HEAD^1 HEAD)" = VERSION ]; then BUILD=false; fi
+          fi
+          echo "build=$BUILD" | tee -a "$GITHUB_OUTPUT"
+  tests:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: if [ -f slow ]; then sleep 240; fi; test ! -f red
